@@ -1,0 +1,52 @@
+# lib/screen/widgets/turn_signal.dart -- TurnSignal.
+#
+# The two arrows at the top corners: Padding(150/720 * screenHeight left and
+# right) around a spaceBetween Row of left.png and right.png, each
+# 0.125 * screenHeight wide. An arrow that is on blinks: Flutter repeats a 1 s
+# controller from 0.9 to 1.1 and floors it, so the arrow is black for the
+# first half second and (99, 251, 104) for the second. An arrow that is off is
+# Colors.grey.shade600.
+#
+# Image.asset paints with BoxFit.scaleDown when no fit is given: the 100 x 100
+# arrows are shrunk to fit their 0.125 * screenHeight box but never enlarged,
+# so at 1080 lines they draw at 100 px, centred in a 135 px box.
+#
+# Origin: the bottom-left of the Row, which spans rowWidth. tint is the
+# image-tint Material Home owns.
+
+export Component: $TurnSignal
+  screenHeight: 1080
+  rowWidth: 1920
+  isLeftOn: false
+  isRightOn: false
+  tint: 0                           # the image-tint Material (home.abp)
+  blinkLit: false                   # animationController.value.floorToDouble() == 1
+  iconSize: 0.125 * screenHeight    # the Image's box
+  arrowSize: Math.min(iconSize, 100)   # BoxFit.scaleDown of the 100 px picture
+  inset: 150 * screenHeight / 720
+  litColor: blinkLit ? 0x63FB68 : 0x000000
+  width: rowWidth
+  height: iconSize
+  Timer: blink
+    period: 500
+    repeats: true
+    @init:
+      start: blink
+    @complete:
+      code: blinkLit = !blinkLit
+  Image: left
+    img: "images/left.png"
+    material: tint
+    fg: isLeftOn ? litColor : 0x757575
+    x: inset + (iconSize - arrowSize) / 2
+    y: (iconSize - arrowSize) / 2
+    width: arrowSize
+    height: arrowSize
+  Image: right
+    img: "images/right.png"
+    material: tint
+    fg: isRightOn ? litColor : 0x757575
+    x: rowWidth - inset - iconSize + (iconSize - arrowSize) / 2
+    y: (iconSize - arrowSize) / 2
+    width: arrowSize
+    height: arrowSize

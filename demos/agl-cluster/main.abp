@@ -1,0 +1,105 @@
+# agl-cluster -- the instrument cluster of Automotive Grade Linux's Flutter
+# demo (apps/flutter-instrument-cluster at 6c20469, which the AGL image runs
+# as flutter-cluster-dashboard) rebuilt in ABP. The module layout follows the
+# Dart sources' lib/ tree; this file is lib/main.dart.
+#
+# What a design must declare at its root lives here: the Display, the Fonts
+# (a Font is root-only), the screen metrics the font sizes follow, and the
+# state the screen shows. Every type takes what it reads as properties, so
+# no module depends on a name declared here.
+#
+# vehicleStatus and clock are the data interface: a host program writes
+# vehicleStatus.<field> and clock.<field> through the BluePrint client API
+# (the Flutter app reads the same signals from the KUKSA.val databroker).
+# Until one does, the screen shows Flutter's initial values.
+
+import: "theme.abp"
+import: "provider.abp"
+import: "vehicle-signals/vehicle_status_provider.abp"
+import: "screen/widgets/gauges/gauge_props.abp"
+import: "screen/home.abp"
+
+# 1920 x 1080: the HDMI mode of the Raspberry Pi 5 the AGL image runs on.
+# Home letterboxes a 16:9 screen into whatever this is, as Flutter's Home does
+# with the window size.
+Display: main
+  width: 1920
+  height: 1080
+  bg: "#000000"              # GaugeProps.bgColor (Scaffold backgroundColor)
+
+# The 16:9 screen inside the window (home.dart's SizedBox); every size in the
+# design follows screen.height
+Data: screen
+  ratHeight: main.width * 9 / 16
+  ratWidth: main.height * 16 / 9
+  height: ratWidth <= main.width ? main.height : ratHeight
+  width: ratWidth <= main.width ? ratWidth : main.width
+
+# ---------------------------------------------------------------------------
+# Fonts. The AGL image has no Roboto; Flutter's Material text theme falls back
+# to the only family installed, Liberation Sans, so that is what it draws with.
+# Flutter sizes are logical pixels; pointSize is points (4/3 px each).
+# ---------------------------------------------------------------------------
+
+# home.dart top bar: weekday and temperature (20 * screenHeight / 480, bold),
+# and the P R N D gear letters
+Font: fontBold20
+  path: "fonts/LiberationSans-Bold.ttf"
+  pointSize: Math.round(20 * screen.height / 480 * 0.75)
+
+# home.dart top bar: clock (30 * screenHeight / 480, bold)
+Font: fontBold30
+  path: "fonts/LiberationSans-Bold.ttf"
+  pointSize: Math.round(30 * screen.height / 480 * 0.75)
+
+# performance_mode.dart: fontSize 12, bold (not scaled)
+Font: fontBold12
+  path: "fonts/LiberationSans-Bold.ttf"
+  pointSize: 9
+
+# gauge_widget.dart, size = 248 * screenHeight / 480:
+#   tickStyle (26/400 * size, bold), labelTextStyle (26/400 * size, normal),
+#   mainValueTextStyle (85/400 * size, bold)
+Font: gaugeTickFont
+  path: "fonts/LiberationSans-Bold.ttf"
+  pointSize: Math.round(26 / 400 * (248 * screen.height / 480) * 0.75)
+
+Font: gaugeLabelFont
+  path: "fonts/LiberationSans-Regular.ttf"
+  pointSize: Math.round(26 / 400 * (248 * screen.height / 480) * 0.75)
+
+Font: gaugeValueFont
+  path: "fonts/LiberationSans-Bold.ttf"
+  pointSize: Math.round(85 / 400 * (248 * screen.height / 480) * 0.75)
+
+# ---------------------------------------------------------------------------
+# State (lib/provider.dart, lib/vehicle-signals/vehicle_status_provider.dart,
+# GaugeProps statics). A host writes vehicleStatus.* and clock.*.
+# ---------------------------------------------------------------------------
+VehicleStatus: vehicleStatus
+
+Clock: clock
+
+# Material 3 text metrics for Liberation Sans (theme.abp)
+TextTheme: textTheme
+
+GaugeProps: gaugeProps
+
+# ---------------------------------------------------------------------------
+# MaterialApp(home: Home())
+# ---------------------------------------------------------------------------
+Home: home
+  windowWidth: main.width
+  windowHeight: main.height
+  screenWidth: screen.width
+  screenHeight: screen.height
+  status: vehicleStatus
+  clockState: clock
+  theme: textTheme
+  props: gaugeProps
+  font20: fontBold20
+  font30: fontBold30
+  font12: fontBold12
+  tickFont: gaugeTickFont
+  labelFont: gaugeLabelFont
+  valueFont: gaugeValueFont

@@ -1,0 +1,46 @@
+# lib/vehicle-signals/vehicle_status_provider.dart -- VehicleStatus.
+#
+# The same fields with the same initial values as
+# VehicleStatusNotifier._initialValue, so the screen shows what Flutter shows
+# before the first KUKSA update arrives.
+#
+# The host program that feeds the design owns the signal handling of
+# vss_provider.dart -- gear numbers to letters, the low/high beam interlock,
+# the steering-wheel toggles -- and writes the result here through the
+# BluePrint client API as vehicleStatus.<field>. Every field is a literal,
+# which is what lets a host write it.
+#
+# Enums are strings: distanceUnit "kilometers" | "miles",
+# temperatureUnit "celsius" | "fahrenheit".
+
+export Data: $VehicleStatus
+  speed: 140
+  rpm: 7000
+  fuelLevel: 90
+  coolantTemp: 90
+  isLeftIndicator: false
+  isRightIndicator: false
+  selectedGear: "P"
+  performanceMode: "normal"
+  isHazardLightOn: false
+  isHighBeam: true
+  isLowBeam: false
+  isParkingOn: true
+  traveledDistance: 888000
+  ambientAirTemp: 25
+  cruiseControlSpeed: 60
+  isCruiseControlActive: false
+  isCruiseControlError: false
+  isServiceDue: false
+  isTrunkLocked: true
+  isTrunkOpen: false
+  isBatteryCharging: true
+  distanceUnit: "kilometers"
+  temperatureUnit: "celsius"
+  # Steering wheel switches
+  isSteeringCruiseEnable: false
+  isSteeringCruiseSet: false
+  isSteeringCruiseResume: false
+  isSteeringCruiseCancel: false
+  isSteeringInfo: false
+  isSteeringLaneWarning: false

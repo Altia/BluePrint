@@ -1,4 +1,7 @@
 * text=auto eol=lf
+# cmd.exe needs CRLF in batch files
+*.bat text eol=crlf
+*.cmd text eol=crlf
 *.png binary
 *.jpg binary
 *.ttf binary

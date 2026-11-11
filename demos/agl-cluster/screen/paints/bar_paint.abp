@@ -1,0 +1,98 @@
+# lib/screen/paints/topbar_paint.dart and bottombar_paint.dart --
+# TopBarPainter and BottomBarPainter, one turned over from the other, as one
+# type.
+#
+# A trapezoid whose slanted sides lean 40 degrees, stroked 5 px with round
+# caps along the open sides, then filled over the stroke with a vertical
+# gradient. The fill is drawn second, so only the outer half of the stroke
+# shows.
+#
+#   TopBarPainter     wideAtTop: true, stroke (49, 47, 47), black at the top
+#                     to (32, 31, 31) at the bottom
+#   BottomBarPainter  wideAtTop: false, stroke (36, 36, 36), (25, 24, 24) at
+#                     the top to black at the bottom
+#
+# Origin: the bottom-left of the CustomPaint box (barWidth x barHeight).
+
+export Component: $BarPainter
+  barWidth: 400
+  barHeight: 65
+  wideAtTop: true
+  strokeColor: 0x312F2F
+  topColor: [0, 0, 0, 1]                  # gradient colours, 0-1
+  bottomColor: [0, 0, 0, 1]
+  slant: barHeight * Math.tan(40 / 180 * Math.PI)    # x = height * tan(40 deg)
+  openY: wideAtTop ? barHeight : 0        # the open ends of the stroke
+  closedY: wideAtTop ? 0 : barHeight
+  width: barWidth
+  height: barHeight
+  Shape: stroke
+    kind: ShapeType::Polyline
+    points: [[0, openY], [slant, closedY], [barWidth - slant, closedY], [barWidth, openY]]
+    filled: false
+    outlineWidth: 5
+    fg: strokeColor
+  # StrokeCap.round at the open ends: a disc of the stroke's half width on
+  # each end point. A box of +-1000 scaled down, as points are whole pixels
+  # (a +-2.5 box would lose its half pixel)
+  Shape: capStart
+    kind: ShapeType::Ellipse
+    x: 0
+    y: openY
+    points: [[-1000, -1000], [1000, 1000]]
+    scale: [2.5 / 1000, 2.5 / 1000]
+    bg: strokeColor
+    fg: strokeColor
+  Shape: capEnd
+    kind: ShapeType::Ellipse
+    x: barWidth
+    y: openY
+    points: [[-1000, -1000], [1000, 1000]]
+    scale: [2.5 / 1000, 2.5 / 1000]
+    bg: strokeColor
+    fg: strokeColor
+  # The fill is a Rect over the bar's bounds whose shader cuts the
+  # trapezoid (antialiased) and applies the gradient: a Polygon's UV does not
+  # span its bounds, so it cannot carry ui.Gradient.linear.
+  Shape: fill
+    kind: ShapeType::Rect
+    points: [[0, 0], [barWidth, barHeight]]
+    svg: false
+    material: gradient
+    Shader: gradientShader
+      shaderType: ShaderType::Vector
+      fragment: |
+        #version 300 es
+        precision highp float;
+        uniform vec4 ALTIA_u_colorFg;
+        uniform vec2 u_size;        // DEFAULT "400.0 50.0"   bar width, height (px)
+        uniform float u_slant;      // DEFAULT "42.0"         height * tan(40 deg)
+        uniform float u_wideAtTop;  // DEFAULT "1.0"          1 = TopBarPainter, 0 = BottomBarPainter
+        uniform vec4 u_top;         // DEFAULT "0.0 0.0 0.0 1.0"
+        uniform vec4 u_bottom;      // DEFAULT "0.0 0.0 0.0 1.0"
+        in vec3 v_texCoord;
+        out vec4 fragColor;
+        void main() {
+          vec2 uv = v_texCoord.xy / v_texCoord.z;
+          vec2 p = vec2(uv.x, 1.0 - uv.y) * u_size;        // Flutter canvas, y down
+          float depth = u_wideAtTop > 0.5 ? p.y : u_size.y - p.y;
+          float inset = u_slant * depth / u_size.y;         // the slanted sides
+          float k = u_size.y / length(vec2(u_slant, u_size.y));
+          float cov = clamp((p.x - inset) * k + 0.5, 0.0, 1.0)
+                    * clamp((u_size.x - inset - p.x) * k + 0.5, 0.0, 1.0);
+          // ui.Gradient.linear from (x + width/2, 0) to (x + width/2, height)
+          vec4 c = mix(u_top, u_bottom, clamp(p.y / u_size.y, 0.0, 1.0));
+          fragColor = vec4(c.rgb, c.a * cov * ALTIA_u_colorFg.a);
+        }
+    Material: gradient
+      shader: gradientShader
+      MatVar: u_size
+        value: [barWidth, barHeight]
+      MatVar: u_slant
+        value: slant
+      MatVar: u_wideAtTop
+        value: wideAtTop ? 1 : 0
+      MatVar: u_top
+        value: topColor
+      MatVar: u_bottom
+        value: bottomColor

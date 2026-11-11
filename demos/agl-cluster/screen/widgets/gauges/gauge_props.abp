@@ -1,0 +1,24 @@
+# lib/screen/widgets/gauges/gauge_props.dart -- GaugeProps and GaugeColors.
+#
+# GaugeProps is a class of statics in Dart; here it is a Data type that
+# main.abp instantiates once as gaugeProps. Colours are [r, g, b, a], 0-255,
+# the arguments of Color.fromARGB reordered; the gauge shader takes them.
+
+export Data: $GaugeProps
+  # normalModeColor
+  normalInPrimary: [67, 67, 67, 255]
+  normalOutPrimary: [120, 120, 120, 255]
+  normalSecondary: [226, 226, 200, 156]
+  # sportModeColor: Colors.deepPurple, Colors.blue
+  sportInPrimary: [103, 58, 183, 255]
+  sportOutPrimary: [33, 150, 243, 255]
+  sportSecondary: [202, 202, 202, 214]
+  # ecoModeColor
+  ecoInPrimary: [85, 165, 87, 255]
+  ecoOutPrimary: [40, 92, 42, 255]
+  ecoSecondary: [194, 238, 195, 202]
+  majorAngle: 260
+  minorAngle: 100            # 360 - majorAngle
+  # gearIconStyle / activeGearIconStyle colours
+  gearIconColor: 0x545353
+  activeGearIconColor: 0xFFFFFF

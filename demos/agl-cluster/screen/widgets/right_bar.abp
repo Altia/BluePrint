@@ -1,0 +1,38 @@
+# lib/screen/widgets/right_bar.dart -- RightArc: the fuel level arc.
+#
+# fuelLevel (0-100) animated over 500 ms (linear); the colour is
+# Color.lerp(Colors.red, Colors.green, value / 100). home.dart stacks the fuel
+# icon on it (Alignment.bottomLeft).
+#
+# Origin: the bottom-left of the zero-width CustomPaint box; the arc lies to
+# the right of it.
+
+import: "../paints/arc_painter.abp"
+
+Motion: $RightArcSweep
+  Step:
+    Tween:
+      out: target.currentValue
+      to: target.targetValue
+      duration: 500
+
+export Component: $RightArc
+  screenHeight: 1080
+  fuelLevel: 90                      # vehicleStatus.fuelLevel
+  targetValue: Math.max(0, Math.min(100, fuelLevel))
+  currentValue: 0
+  width: 0
+  height: 220 * screenHeight / 480
+  arcR: 170 * screenHeight / 480
+  @init:
+    start: sweep
+  @if: targetValue >= 0                # always true: fires on every new value
+    start: sweep
+  RightArcSweep: sweep
+  RightPainter: painter
+    radi: parent.arcR
+    currentValue: parent.currentValue
+    bottomPadding: 17
+    boxHeight: parent.height
+    # Colors.red (244, 67, 54) -> Colors.green (76, 175, 80)
+    color: (Math.round(244 - 168 * parent.currentValue / 100) << 16) | (Math.round(67 + 108 * parent.currentValue / 100) << 8) | Math.round(54 + 26 * parent.currentValue / 100)

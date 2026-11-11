@@ -1,0 +1,50 @@
+# The text metrics Flutter's paragraph layout uses -- the stand-in for
+# MaterialApp's default ThemeData, which the Dart code never names but every
+# Text inherits.
+#
+# Material 3 (Flutter's default since 3.16): every Text starts from
+# TextTheme.bodyMedium, whose height is 20 / 14 with
+# TextLeadingDistribution.even. The explicit TextStyles in the cluster set
+# only colour, size and weight, so each line box is (20 / 14) f tall and the
+# extra over the font's own ascent + descent is split evenly above and below.
+# A Text Flutter positions by its top therefore has its baseline
+# (halfLeading + ascent) f below that top.
+#
+# The face is Liberation Sans (hhea: ascent 1854, descent 434 per 2048 em;
+# no USE_TYPO_METRICS). An ABP Text's y is one descent, ceil(descent * px),
+# below its baseline.
+#
+# lsbBold: the left side bearing, per 2048 em, of each character of lsbChars
+# in Liberation Sans Bold -- every character a laid-out Text in this design
+# can start with. A Text placed by a Layout draws its first glyph's ink at
+# the left of its box, a side bearing left of where Flutter (and a Text
+# placed by x) draws it; the Layouts that place the clock, P R N D and the
+# tick labels push each Text right by its bearing and give the space back
+# on the right, so the row's spacing is unchanged.
+
+export Data: $TextTheme
+  ascent: 1854 / 2048
+  descent: 434 / 2048
+  lineHeight: 20 / 14
+  halfLeading: (20 / 14 - (1854 + 434) / 2048) / 2
+  lsbChars: "0123456789-MTWFSPRND"
+  lsbBold: [81, 129, 71, 47, 31, 63, 75, 88, 65, 71, 80, 137, 23, 2, 137, 59, 137, 137, 137, 137]
+
+# The Layout item for a Text that a Layout row places, as Flutter places it.
+#   itemText, itemFont  the Text's string and Font: marginLeft pushes the ink
+#                       right by the first glyph's side bearing, marginRight
+#                       gives the space back
+#   centreIn            the height of the row the Text is centred in: a line
+#                       box centred there has its baseline
+#                       (ascent - descent) / 2 f below the row's middle, less
+#                       the ABP descent. 0 leaves the Text on the row's bottom
+#   fontPx              the Flutter fontSize f, in pixels
+export Layout: $TextItem
+  theme: 0
+  itemText: ""
+  itemFont: 0
+  fontPx: 0
+  centreIn: 0
+  marginBottom: centreIn > 0 ? centreIn / 2 - (theme.ascent - theme.descent) / 2 * fontPx - Math.ceil(theme.descent * itemFont.pointSize * 4 / 3) : 0
+  marginLeft: { let i = theme.lsbChars.indexOf(itemText.substring(0, 1)); i < 0 ? 0 : theme.lsbBold[i] / 2048 * itemFont.pointSize * 4 / 3 }
+  marginRight: -marginLeft

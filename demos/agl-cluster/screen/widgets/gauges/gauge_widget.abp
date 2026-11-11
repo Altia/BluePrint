@@ -1,0 +1,116 @@
+# lib/screen/widgets/gauges/gauge_widget.dart -- CustomGauge.
+#
+# A size x size Stack (Alignment.topCenter): the GaugePainter dial (turned 140
+# degrees, see gauge_paint.abp), the unit label at top 100/400 * size, the
+# value (mainValue.toInt()) at top 150/400 * size, and the zero / max tick
+# labels in a Row whose bottom is 80/400 * size above the gauge's bottom, with
+# a 180/400 * size gap between them.
+#
+# Text placement: Flutter positions a Text by the top (label, value) or the
+# bottom (tick row) of its line box; theme.abp gives the box's metrics. An ABP
+# Text's y is one descent below its baseline.
+#
+# The dial's wedges never move, so they are drawn once into a buffer; the
+# sweep overlay redraws as the value changes.
+#
+# Origin: the bottom-left of the gauge box. theme is the TextTheme; tickFont,
+# labelFont and valueFont the gauge Fonts; majorAngle / minorAngle
+# GaugeProps' angles.
+
+import: "../../../theme.abp"
+import: "../../paints/gauge_paint.abp"
+
+export Component: $CustomGauge
+  mainValue: 0
+  low: 0
+  high: 240
+  label: ""
+  zeroTickLabel: ""
+  maxTickLabel: ""
+  size: 400
+  inPrimaryColor: [67, 67, 67, 255]
+  outPrimaryColor: [120, 120, 120, 255]
+  secondaryColor: [226, 226, 200, 156]
+  majorAngle: 260
+  minorAngle: 100
+  theme: 0
+  tickFont: 0
+  labelFont: 0
+  valueFont: 0
+  tickSize: 26 / 400 * size                 # tickStyle / labelTextStyle fontSize
+  valueSize: 85 / 400 * size                # mainValueTextStyle fontSize
+  distLabelTop: 100 / 400 * size
+  distMainTop: 150 / 400 * size
+  distTicksBottom: 80 / 400 * size
+  width: size
+  height: size
+  Component: background
+    buffer: true
+    # the gauge's values under names the painter does not shadow
+    dialSize: size
+    inColor: inPrimaryColor
+    outColor: outPrimaryColor
+    GaugeWedgePainter: wedges
+      size: dialSize
+      inPrimaryColor: inColor
+      outPrimaryColor: outColor
+  GaugeSweepPainter: overlay
+    size: parent.size
+    # mainValue's place in low-high (Flutter's majorAngle / high * value when low is 0)
+    speedAngle: parent.majorAngle * (parent.mainValue - parent.low) / (parent.high - parent.low)
+    secondaryColor: parent.secondaryColor
+    majorAngle: parent.majorAngle
+    minorAngle: parent.minorAngle
+  Text: labelText
+    text: label
+    font: labelFont
+    fg: 0xFFFFFF
+    width: size
+    justify: Justify::Center
+    x: 0
+    y: size - distLabelTop - (theme.halfLeading + theme.ascent) * tickSize - Math.ceil(theme.descent * labelFont.pointSize * 4 / 3)
+  Text: valueText
+    text: "" + Math.trunc(mainValue)
+    font: valueFont
+    fg: 0xFFFFFF
+    width: size
+    justify: Justify::Center
+    x: 0
+    y: size - distMainTop - (theme.halfLeading + theme.ascent) * valueSize - Math.ceil(theme.descent * valueFont.pointSize * 4 / 3)
+  # Row(zero, SizedBox(180/400 * size), max), centred; the Texts sit on the
+  # row's bottom edge (FlexEnd), so the row is placed at the ABP text y
+  Layout: tickRow
+    flexDirection: FlexDirection::Row
+    justifyContent: FlexJustify::Center
+    alignItems: FlexAlign::FlexEnd
+    flexWidth: size
+    flexHeight: tickSize * 2
+  Layout: tickGap
+    flexWidth: 180 / 400 * size
+    flexHeight: 1
+  TextItem: zeroTickItem
+    theme: parent.theme
+    itemText: zeroTickLabel
+    itemFont: tickFont
+  TextItem: maxTickItem
+    theme: parent.theme
+    itemText: maxTickLabel
+    itemFont: tickFont
+  # the row's bottom is distTicksBottom up; the baseline is
+  # (descent + halfLeading) f above it
+  Component: ticks
+    x: 0
+    y: distTicksBottom + (theme.descent + theme.halfLeading) * tickSize - Math.ceil(theme.descent * tickFont.pointSize * 4 / 3)
+    layout: tickRow
+    Text: zeroTick
+      text: zeroTickLabel
+      font: tickFont
+      fg: 0xFFFFFF
+      layout: zeroTickItem
+    Component: gap
+      layout: tickGap
+    Text: maxTick
+      text: maxTickLabel
+      font: tickFont
+      fg: 0xFFFFFF
+      layout: maxTickItem

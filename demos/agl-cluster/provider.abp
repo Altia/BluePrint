@@ -1,0 +1,14 @@
+# lib/provider.dart -- the parts the cluster screen uses.
+#
+# clockProvider: Flutter's Clock reads DateTime.now() every 5 s. A design has
+# no wall clock, so the host program that feeds the design writes these
+# fields on the same 5 s period. The polyline / map providers in provider.dart feed no widget of the
+# cluster screen and have no counterpart here.
+#
+# Gear: the strings selectedGear holds -- "P", "R", "N", "D" (Gear.parking,
+# Gear.reverse, Gear.neutral, Gear.drive). home.abp compares against them.
+
+export Data: $Clock
+  weekday: "Monday"          # DateFormat('EEEE').format(clock)
+  hour: 0                    # clock.hour, 0-23
+  minute: 0                  # clock.minute

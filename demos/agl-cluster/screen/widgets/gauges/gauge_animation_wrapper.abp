@@ -1,0 +1,75 @@
+# lib/screen/widgets/gauges/speed_gauge_animation_wrapper.dart and
+# rpm_gauge_animation_wrapper.dart -- SpeedGauge and RPMGauge, which differ
+# only in their range and labels, as one type.
+#
+# value clamped to low-high and animated there over 200 ms on
+# Curves.linearToEaseOut, drawn by a CustomGauge of size
+# 248/480 * screenHeight inside Padding(8). Each new value restarts the sweep
+# from wherever the needle is, as animateTo does.
+#
+#   SpeedGauge  value vehicleStatus.speed (times 0.621504 when distanceUnit is
+#               "miles"), 0-240, label "km/h" or "mph", ticks "0" and "240"
+#   RPMGauge    value vehicleStatus.rpm, 0-8000, label "rpm", ticks "0" and
+#               "8000"
+#
+# Origin: the bottom-left of the padded box (size + 16 square). theme, the
+# Fonts and the angles are passed through to CustomGauge.
+
+import: "gauge_widget.abp"
+
+# Curves.linearToEaseOut = Cubic(0.35, 0.91, 0.33, 0.97), sampled at 17
+# evenly spaced times
+Motion: $GaugeSweep
+  Step:
+    Tween:
+      out: target.animatedValue
+      to: target.targetValue
+      duration: 200
+      ease: [0.0, 0.1634, 0.3263, 0.4833, 0.6248, 0.7401, 0.8245, 0.882, 0.9201, 0.9454, 0.9625, 0.9743, 0.9827, 0.9888, 0.9934, 0.997, 1.0]
+
+export Component: $AnimatedGauge
+  screenHeight: 1080
+  value: 0
+  low: 0
+  high: 240
+  label: ""
+  zeroTickLabel: "0"
+  maxTickLabel: "240"
+  inPrimaryColor: [67, 67, 67, 255]       # gaugeColor (getGaugeColor in home)
+  outPrimaryColor: [120, 120, 120, 255]
+  secondaryColor: [226, 226, 200, 156]
+  majorAngle: 260
+  minorAngle: 100
+  theme: 0
+  tickFont: 0
+  labelFont: 0
+  valueFont: 0
+  targetValue: Math.max(low, Math.min(high, value))
+  animatedValue: 0
+  gaugeSize: 248 * screenHeight / 480
+  width: gaugeSize + 16
+  height: gaugeSize + 16
+  @init:
+    start: sweep
+  @if: targetValue >= 0                   # every new value
+    start: sweep
+  GaugeSweep: sweep
+  CustomGauge: gauge
+    x: 8
+    y: 8
+    size: parent.gaugeSize
+    low: parent.low
+    high: parent.high
+    mainValue: parent.animatedValue
+    label: parent.label
+    zeroTickLabel: parent.zeroTickLabel
+    maxTickLabel: parent.maxTickLabel
+    inPrimaryColor: parent.inPrimaryColor
+    outPrimaryColor: parent.outPrimaryColor
+    secondaryColor: parent.secondaryColor
+    majorAngle: parent.majorAngle
+    minorAngle: parent.minorAngle
+    theme: parent.theme
+    tickFont: parent.tickFont
+    labelFont: parent.labelFont
+    valueFont: parent.valueFont

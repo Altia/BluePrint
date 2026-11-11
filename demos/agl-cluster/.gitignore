@@ -1,0 +1,8 @@
+# Written per user by the VS Code extension (Setup AI and Tools...)
+.altia/
+AGENTS.md
+CLAUDE.md
+# Build and run output
+feeder/build/
+feeder/build-agl/
+logs/

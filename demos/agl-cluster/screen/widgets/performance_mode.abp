@@ -1,0 +1,35 @@
+# lib/screen/widgets/performance_mode.dart -- PerformanceMode.
+#
+# A rounded box (radius 10) filled Colors.deepPurple for "sport",
+# Colors.green for "economy" and transparent otherwise, with the mode in upper
+# case centred in it: black, bold, 12 px. In "normal" mode that is black text
+# on the black screen, as in Flutter.
+#
+# Origin: the bottom-left of the box (boxWidth x boxHeight).
+
+export Component: $PerformanceMode
+  boxWidth: 20
+  boxHeight: 40
+  mode: "normal"
+  theme: 0                              # the TextTheme
+  labelFont: 0                          # fontBold12
+  fontSize: 12                          # TextStyle fontSize
+  width: boxWidth
+  height: boxHeight
+  Shape: box
+    kind: ShapeType::Rect
+    points: [[0, 0], [boxWidth, boxHeight]]
+    radius: 10
+    visible: mode == "sport" || mode == "economy"
+    bg: mode == "sport" ? 0x673AB7 : 0x4CAF50
+    fg: mode == "sport" ? 0x673AB7 : 0x4CAF50
+  # Center(Text): a line box centred in the box puts the baseline
+  # (ascent - descent) / 2 f below the middle (theme.abp)
+  Text: label
+    text: mode.toUpperCase()
+    font: labelFont
+    fg: 0x000000
+    width: boxWidth
+    justify: Justify::Center
+    x: 0
+    y: boxHeight / 2 - (theme.ascent - theme.descent) / 2 * fontSize - Math.ceil(theme.descent * labelFont.pointSize * 4 / 3)

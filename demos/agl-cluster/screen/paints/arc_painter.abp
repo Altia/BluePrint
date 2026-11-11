@@ -1,0 +1,126 @@
+# lib/screen/paints/arc_painter.dart -- LeftPainter and RightPainter.
+#
+# Each draws a circular arc of radius radi through the top and bottom of a
+# zero-width box of height h (size.height): a grey track from bottomPadding to
+# 100, and over it the value from bottomPadding to
+# bottomPadding + (1 - bottomPadding / 100) * currentValue. Both strokes are
+# radi / 15 wide with round caps, solid colours -- so they are Arc ring
+# segments plus a disc at each end.
+#
+# getLeftPoints / getRightPoints place value v at angle
+#   phi(v) = theta * (1 - v / 50),  theta = asin(h / (2 radi))
+# about a centre radi * cos(theta) to the right (left painter) or to the left
+# (right painter) of the box. In ABP's anticlockwise-from-+X degrees that is
+# 180 + phi(v) on the left and -phi(v) on the right.
+#
+# Origin: the bottom-left of the painter box; the arcs lie left of x = 0
+# (LeftPainter) or right of it (RightPainter).
+
+Component: $ArcStroke
+  # One stroked arc with round caps: centre (cx, cy), radius radi, from angle
+  # a0 sweeping by sweepDeg (degrees, anticlockwise positive).
+  cx: 0
+  cy: 0
+  radi: 100
+  strokeWidth: 10
+  a0: 0
+  sweepDeg: 90
+  color: 0x313030
+  visible: Math.abs(sweepDeg) > 0.001       # an arcToPoint onto its own start draws nothing
+  # A component's x / y are whole pixels. Placed independently, the band and
+  # each cap could land a pixel or more apart -- a step where a cap meets the
+  # band. So the band's centre goes on a whole pixel here (bx, by; the arc
+  # moves by at most half a pixel), the caps are worked out from that centre,
+  # and each cap is rounded to its nearest pixel itself: a cap is then within
+  # half a pixel of the band. Each shape is a box of +-1000 units about its
+  # own centre, sized by scale.
+  half: strokeWidth / 2
+  bx: Math.round(cx)
+  by: Math.round(cy)
+  sx: bx + radi * Math.cos(a0 * Math.PI / 180)
+  sy: by + radi * Math.sin(a0 * Math.PI / 180)
+  ex: bx + radi * Math.cos((a0 + sweepDeg) * Math.PI / 180)
+  ey: by + radi * Math.sin((a0 + sweepDeg) * Math.PI / 180)
+  Shape: band
+    kind: ShapeType::Arc
+    x: bx
+    y: by
+    points: [[-1000, -1000], [1000, 1000]]
+    scale: [(radi + half) / 1000, (radi + half) / 1000]
+    inner: (radi - half) / (radi + half)
+    startAngle: a0
+    sweep: sweepDeg
+    bg: color
+    fg: color
+  Shape: capStart
+    kind: ShapeType::Ellipse
+    x: Math.round(sx)
+    y: Math.round(sy)
+    points: [[-1000, -1000], [1000, 1000]]
+    scale: [half / 1000, half / 1000]
+    bg: color
+    fg: color
+  Shape: capEnd
+    kind: ShapeType::Ellipse
+    x: Math.round(ex)
+    y: Math.round(ey)
+    points: [[-1000, -1000], [1000, 1000]]
+    scale: [half / 1000, half / 1000]
+    bg: color
+    fg: color
+
+export Component: $LeftPainter
+  radi: 100
+  currentValue: 0
+  bottomPadding: 15
+  color: 0xFF9800
+  boxHeight: 100                                   # size.height (size.width is 0)
+  theta: Math.asin(boxHeight / (2 * radi)) * 180 / Math.PI
+  endValue: bottomPadding + (1 - bottomPadding / 100) * currentValue
+  # centre, y up: (radi cos(theta) + width, h - radi sin(theta))
+  centreX: radi * Math.cos(theta * Math.PI / 180)
+  centreY: boxHeight - radi * Math.sin(theta * Math.PI / 180)
+  ArcStroke: track                                 # paint: (255, 49, 48, 48)
+    cx: parent.centreX
+    cy: parent.centreY
+    radi: parent.radi
+    strokeWidth: parent.radi / 15
+    a0: 180 + parent.theta * (1 - parent.bottomPadding / 50)
+    sweepDeg: -parent.theta - parent.theta * (1 - parent.bottomPadding / 50)
+    color: 0x313030
+  ArcStroke: level                                 # paint2: color
+    cx: parent.centreX
+    cy: parent.centreY
+    radi: parent.radi
+    strokeWidth: parent.radi / 15
+    a0: 180 + parent.theta * (1 - parent.bottomPadding / 50)
+    sweepDeg: parent.theta * (1 - parent.endValue / 50) - parent.theta * (1 - parent.bottomPadding / 50)
+    color: parent.color
+
+export Component: $RightPainter
+  radi: 100
+  currentValue: 0
+  bottomPadding: 17
+  color: 0x2196F3
+  boxHeight: 100
+  theta: Math.asin(boxHeight / (2 * radi)) * 180 / Math.PI
+  endValue: bottomPadding + (1 - bottomPadding / 100) * currentValue
+  # centre, y up: (-radi cos(theta), h - radi sin(theta))
+  centreX: -radi * Math.cos(theta * Math.PI / 180)
+  centreY: boxHeight - radi * Math.sin(theta * Math.PI / 180)
+  ArcStroke: track
+    cx: parent.centreX
+    cy: parent.centreY
+    radi: parent.radi
+    strokeWidth: parent.radi / 15
+    a0: -parent.theta * (1 - parent.bottomPadding / 50)
+    sweepDeg: parent.theta + parent.theta * (1 - parent.bottomPadding / 50)
+    color: 0x313030
+  ArcStroke: level
+    cx: parent.centreX
+    cy: parent.centreY
+    radi: parent.radi
+    strokeWidth: parent.radi / 15
+    a0: -parent.theta * (1 - parent.bottomPadding / 50)
+    sweepDeg: parent.theta * (1 - parent.bottomPadding / 50) - parent.theta * (1 - parent.endValue / 50)
+    color: parent.color

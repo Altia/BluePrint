@@ -1,0 +1,352 @@
+# lib/screen/home.dart -- Home: the cluster screen.
+#
+# Flutter lays the screen out with Flex / Stack / Padding; ABP places by
+# coordinates, so every offset below is the Flutter layout's own arithmetic,
+# written with the same constants in units of the screen height: u480 is one
+# 480th of it (the Dart code's "* screenHeight / 480"), u720 one 720th.
+# Flutter measures from the top; ABP's y is up from the bottom, so a child
+# whose Flutter box has top T and height h inside a parent of height H sits at
+# y = H - T - h.
+#
+# Structure (home.dart):
+#   SizedBox(16:9 letterbox) > Flex(vertical, center)
+#     Flexible(1)        topSection     Stack[TurnSignal, Row[TopBarPainter + clock row]]
+#     Flexible(4, tight) midSection     Stack[arcs + icons, logo column, Signals, gauges]
+#     Flexible(1)        bottomSection  BottomBarPainter + PRND row
+#
+# Texts that Flutter centres in a Row use a Layout row for the horizontal
+# placement (it measures the strings) and a TextItem (theme.abp) for the rest:
+# the baseline where a line box centred in the row has it, and the first
+# glyph's side bearing.
+#
+# Home takes everything it reads as properties: the window and screen sizes,
+# the state (status: VehicleStatus, clockState: Clock, props: GaugeProps), the
+# TextTheme and the Fonts. It owns the image-tint Material its widgets share.
+
+import: "../theme.abp"
+import: "widgets/turn_signal.abp"
+import: "widgets/left_bar.abp"
+import: "widgets/right_bar.abp"
+import: "widgets/signals.abp"
+import: "widgets/performance_mode.abp"
+import: "widgets/gauges/gauge_animation_wrapper.abp"
+import: "paints/bar_paint.abp"
+
+# A gear letter of the P R N D row: white when it is the selected gear
+export Text: $GearLetter
+  selectedGear: ""
+  idleColor: 0x545353                     # GaugeProps.gearIconColor
+  activeColor: 0xFFFFFF                   # GaugeProps.activeGearIconColor
+  fg: selectedGear == text ? activeColor : idleColor
+
+export Component: $Home
+  windowWidth: 1920                  # MediaQuery size
+  windowHeight: 1080
+  screenWidth: 1920                  # the 16:9 screen inside it
+  screenHeight: 1080
+  status: 0
+  clockState: 0
+  theme: 0
+  props: 0
+  font20: 0                          # bold, 20 * u480: day, temperature, gears
+  font30: 0                          # bold, 30 * u480: clock
+  font12: 0                          # bold, 12: performance mode
+  tickFont: 0                        # the gauge Fonts
+  labelFont: 0
+  valueFont: 0
+  # aliases: in a child's binding the child's own property of the same name
+  # would shadow ours, and parent. names only the immediate parent
+  sh: screenHeight
+  sw: screenWidth
+  homeStatus: status
+  homeTheme: theme
+  homeTickFont: tickFont
+  homeLabelFont: labelFont
+  homeValueFont: valueFont
+  u480: sh / 480
+  u720: sh / 720
+  x: (windowWidth - screenWidth) / 2     # Center
+  y: (windowHeight - screenHeight) / 2
+  width: screenWidth
+  height: screenHeight
+  # The column: loose Flexible(1) children take their own height (at most
+  # sh / 6), the tight Flexible(4) takes 4 sh / 6, and the rest is split
+  # above and below (MainAxisAlignment.center)
+  topHeight: Math.min(sh / 6, Math.max(65 * u480, 0.125 * sh))
+  midHeight: 4 * sh / 6
+  bottomHeight: Math.min(sh / 6, 50 * u480)
+  columnTop: (sh - topHeight - midHeight - bottomHeight) / 2
+  # getGaugeColor(performanceMode); null (normal) leaves the painter defaults,
+  # which are the normal colours
+  perfMode: status.performanceMode
+  gaugeInPrimary: perfMode == "economy" ? props.ecoInPrimary : (perfMode == "sport" ? props.sportInPrimary : props.normalInPrimary)
+  gaugeOutPrimary: perfMode == "economy" ? props.ecoOutPrimary : (perfMode == "sport" ? props.sportOutPrimary : props.normalOutPrimary)
+  gaugeSecondary: perfMode == "economy" ? props.ecoSecondary : (perfMode == "sport" ? props.sportSecondary : props.normalSecondary)
+  ambientAirTempString: status.temperatureUnit == "fahrenheit" ? (status.ambientAirTemp * 9 / 5 + 32).toFixed(0) + " °F" : status.ambientAirTemp.toFixed(0) + " °C"
+  isMiles: status.distanceUnit == "miles"
+
+  # ---- Image.asset(color: c): the picture's alpha in c (BlendMode.srcIn) ---
+  # The Flutter icons are a mix of palette, grey+alpha and RGBA PNGs, so one
+  # Image shader does it for all of them: coverage from the texture, colour
+  # from fg. Every tinted picture below and in the widgets uses it.
+  Shader: imageTintShader
+    shaderType: ShaderType::Image
+    fragment: |
+      #version 300 es
+      precision highp float;
+      uniform vec4 ALTIA_u_colorFg;
+      uniform sampler2D ALTIA_u_texture;
+      in vec3 v_texCoord;
+      out vec4 fragColor;
+      void main() {
+        vec2 uv = v_texCoord.xy / v_texCoord.z;
+        float coverage = texture(ALTIA_u_texture, uv).a;
+        // premultiplied out, as the Image family blends
+        fragColor = vec4(ALTIA_u_colorFg.rgb, 1.0) * coverage * ALTIA_u_colorFg.a;
+      }
+  Material: imageTint
+    shader: imageTintShader
+
+  # ---- layout records for the two text rows -------------------------------
+  Layout: clockRow                   # Row(mainAxisAlignment: center) in the top bar
+    flexDirection: FlexDirection::Row
+    justifyContent: FlexJustify::Center
+    alignItems: FlexAlign::FlexEnd
+    flexWidth: 400 * u480
+    flexHeight: 65 * u480
+  TextItem: dayItem                  # 20 * u480, bold, centred in the bar
+    theme: homeTheme
+    itemText: clockState.weekday
+    itemFont: font20
+    fontPx: 20 * u480
+    centreIn: 65 * u480
+  TextItem: timeItem                 # 30 * u480, bold
+    theme: homeTheme
+    itemText: "" + clockState.hour
+    itemFont: font30
+    fontPx: 30 * u480
+    centreIn: 65 * u480
+  TextItem: ambientItem              # 20 * u480, bold
+    theme: homeTheme
+    itemText: ambientAirTempString
+    itemFont: font20
+    fontPx: 20 * u480
+    centreIn: 65 * u480
+  Layout: gap40                      # SizedBox(width: 40 * u480)
+    flexWidth: 40 * u480
+    flexHeight: 1
+  Layout: gap30                      # SizedBox(width: 30 * u480)
+    flexWidth: 30 * u480
+    flexHeight: 1
+  Layout: gearRow                    # Row(spaceEvenly): SpaceBetween with an empty item at each end
+    flexDirection: FlexDirection::Row
+    justifyContent: FlexJustify::SpaceBetween
+    alignItems: FlexAlign::FlexEnd
+    flexWidth: 400 * u480
+    flexHeight: 50 * u480
+  Layout: gearEdge
+    flexWidth: 0
+    flexHeight: 1
+  TextItem: gearItem                 # P, R, N and D share one side bearing
+    theme: homeTheme
+    itemText: "P"
+    itemFont: font20
+
+  # ---- top: Flexible(flex: 1) > Stack ------------------------------------
+  Component: topSection
+    x: 0
+    y: sh - columnTop - topHeight
+    TurnSignal: turnSignal
+      screenHeight: sh
+      rowWidth: sw
+      isLeftOn: status.isLeftIndicator
+      isRightOn: status.isRightIndicator
+      tint: imageTint
+      x: 0
+      y: topHeight - 0.125 * sh
+    # Flex(horizontal, center) > SizedBox(400 x 65 * u480) > CustomPaint(TopBarPainter)
+    Component: topBar
+      x: (sw - 400 * u480) / 2
+      y: topHeight - 65 * u480
+      BarPainter: painter            # TopBarPainter
+        barWidth: 400 * u480
+        barHeight: 65 * u480
+        wideAtTop: true
+        strokeColor: 0x312F2F
+        topColor: [0, 0, 0, 1]                       # Colors.black
+        bottomColor: [32 / 255, 31 / 255, 31 / 255, 1]
+      Component: clockText
+        x: 0
+        y: 0
+        layout: clockRow
+        Text: day                        # DateFormat('EEEE').format(clock).substring(0, 3)
+          text: clockState.weekday.substring(0, 3)
+          font: font20
+          fg: 0xB8B7B7
+          layout: dayItem
+        Component: dayGap
+          layout: gap40
+        Text: time                       # "${clockState.hour}:${addZero(clockState.minute)}"
+          text: clockState.hour + ":" + (clockState.minute < 10 ? "0" : "") + clockState.minute
+          font: font30
+          fg: 0xFFFFFF
+          layout: timeItem
+        Component: timeGap
+          layout: gap30
+        Text: ambient                    # ambientAirTempString
+          text: ambientAirTempString
+          font: font20
+          fg: 0xB8B7B7
+          layout: ambientItem
+
+  # ---- middle: Flexible(flex: 4, fit: tight) > Stack ---------------------
+  Component: midSection
+    x: 0
+    y: sh - columnTop - topHeight - midHeight
+    # left and right arc: Padding(60, 60, 60, 0) * u720 > Row(spaceBetween)
+    # of two Stacks. A Positioned with no offsets is NOT positioned, so each
+    # icon sizes its Stack: the left Stack is the thermometer's width with the
+    # zero-width arc painter at its right edge (Alignment.bottomRight), the
+    # right Stack the fuel pump's width with the painter at its left edge.
+    LeftArc: leftArc
+      screenHeight: sh
+      temperature: status.coolantTemp
+      x: 60 * u720 + 13 * u480
+      y: midHeight - 60 * u720 - 220 * u480
+    # Image.asset(width: 13 * u480) of a 24 x 46 picture: a 13 * u480 x
+    # (that * 46 / 24) box, painted BoxFit.scaleDown -- at 1080 lines the
+    # picture is smaller than the box, so it keeps its own size, centred
+    Image: temperatureIcon
+      boxW: 13 * u480
+      boxH: 13 * u480 * 46 / 24
+      fit: Math.min(1, boxW / 24)
+      img: "images/temperature-icon.png"
+      material: imageTint
+      fg: 0xFFFFFF
+      width: 24 * fit
+      height: 46 * fit
+      x: 60 * u720 + (boxW - 24 * fit) / 2
+      y: midHeight - 60 * u720 - 220 * u480 + (boxH - 46 * fit) / 2
+    RightArc: rightArc
+      screenHeight: sh
+      fuelLevel: status.fuelLevel
+      x: sw - 60 * u720 - 18 * u480
+      y: midHeight - 60 * u720 - 220 * u480
+    Image: fuelIcon
+      img: "images/fuel-icon.png"
+      material: imageTint
+      fg: 0xFFFFFF
+      width: 18 * u480
+      height: 18 * u480
+      x: sw - 60 * u720 - 18 * u480
+      y: midHeight - 60 * u720 - 220 * u480
+    # logo area: Padding(60, 0, 60, 0) * u720 > Row(center) >
+    # SizedBox(550 x 450 * u720) > Flex(vertical, spaceEvenly) of
+    # Flexible(1, PerformanceMode), Flexible(6, tight, logo), Flexible(1, empty)
+    Component: logoArea
+      boxW: 550 * u720
+      boxH: 450 * u720
+      perfH: 20 * u480
+      slotH: boxH * 6 / 8
+      gap: (boxH - perfH - slotH) / 4
+      x: 60 * u720 + (sw - 120 * u720 - boxW) / 2
+      y: midHeight - boxH
+      width: boxW
+      height: boxH
+      PerformanceMode: performanceMode
+        boxWidth: 90 * u480
+        boxHeight: 20 * u480
+        mode: status.performanceMode
+        theme: homeTheme
+        labelFont: font12
+        x: (parent.boxW - 90 * u480) / 2
+        y: parent.boxH - parent.gap - parent.perfH
+      # SizedBox(330 * u720) > Padding(v 36, h 48 * u720) > Image: the
+      # constraints are tight, so the picture is fitted with BoxFit.scaleDown
+      # (never enlarged) and centred
+      Image: logo
+        logoBoxW: 330 * u720 - 2 * 48 * u720
+        logoBoxH: parent.slotH - 2 * 36 * u720
+        logoScale: Math.min(1, Math.min(logoBoxW / 400, logoBoxH / 245))
+        img: "images/logo_agl.png"
+        material: imageTint
+        fg: 0x757575                     # Colors.grey.shade600
+        width: 400 * logoScale
+        height: 245 * logoScale
+        x: (parent.boxW - 400 * logoScale) / 2
+        y: parent.boxH - (2 * parent.gap + parent.perfH + 36 * u720 + (logoBoxH - 245 * logoScale) / 2) - 245 * logoScale
+    # warning signals: Padding(top: 430 * u720) > Row(center) > Signals
+    Signals: signals
+      screenHeight: sh
+      status: homeStatus
+      tint: imageTint
+      x: (sw - width) / 2
+      y: midHeight - 430 * u720 - height
+    # gauges: Padding(70, 30, 70, 0) * u720 > Row(spaceBetween)
+    AnimatedGauge: speedGauge          # SpeedGauge
+      screenHeight: sh
+      value: (isMiles ? 0.621504 : 1.0) * status.speed
+      low: 0
+      high: 240
+      label: isMiles ? "mph" : "km/h"
+      zeroTickLabel: "0"
+      maxTickLabel: "240"
+      inPrimaryColor: gaugeInPrimary
+      outPrimaryColor: gaugeOutPrimary
+      secondaryColor: gaugeSecondary
+      majorAngle: props.majorAngle
+      minorAngle: props.minorAngle
+      theme: homeTheme
+      tickFont: homeTickFont
+      labelFont: homeLabelFont
+      valueFont: homeValueFont
+      x: 70 * u720
+      y: midHeight - 30 * u720 - height
+    AnimatedGauge: rpmGauge            # RPMGauge
+      screenHeight: sh
+      value: status.rpm
+      low: 0
+      high: 8000
+      label: "rpm"
+      zeroTickLabel: "0"
+      maxTickLabel: "8000"
+      inPrimaryColor: gaugeInPrimary
+      outPrimaryColor: gaugeOutPrimary
+      secondaryColor: gaugeSecondary
+      majorAngle: props.majorAngle
+      minorAngle: props.minorAngle
+      theme: homeTheme
+      tickFont: homeTickFont
+      labelFont: homeLabelFont
+      valueFont: homeValueFont
+      x: sw - 70 * u720 - width
+      y: midHeight - 30 * u720 - height
+
+  # ---- bottom: Flexible(flex: 1) > SizedBox(400 x 50 * u480) -------------
+  Component: bottomSection
+    x: (sw - 400 * u480) / 2
+    y: sh - columnTop - topHeight - midHeight - bottomHeight
+    BarPainter: painter              # BottomBarPainter
+      barWidth: 400 * u480
+      barHeight: 50 * u480
+      wideAtTop: false
+      strokeColor: 0x242424
+      topColor: [25 / 255, 24 / 255, 24 / 255, 1]
+      bottomColor: [0, 0, 0, 1]                    # Colors.black
+    # Row(spaceEvenly) of P R N D, centred vertically in the bar; the row is
+    # placed at the ABP text y and the letters sit on its bottom edge
+    Component: gears
+      x: 0
+      y: 50 * u480 / 2 - (theme.ascent - theme.descent) / 2 * 20 * u480 - Math.ceil(theme.descent * font20.pointSize * 4 / 3)
+      layout: gearRow
+      Component: edgeStart
+        layout: gearEdge
+      GearLetter: letters[4] -> i         # P, R, N, D in row order
+        text: ["P", "R", "N", "D"][i]
+        font: font20
+        selectedGear: status.selectedGear
+        idleColor: props.gearIconColor
+        activeColor: props.activeGearIconColor
+        layout: gearItem
+      Component: edgeEnd
+        layout: gearEdge

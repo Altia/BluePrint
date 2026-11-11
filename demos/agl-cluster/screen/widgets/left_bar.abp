@@ -1,0 +1,41 @@
+# lib/screen/widgets/left_bar.dart -- LeftArc: the coolant temperature arc.
+#
+# coolantTemp is capped at 130, scaled to 0-100 and animated there over 1 s
+# (linear); the colour is Color.lerp(Colors.yellow, Colors.red, value / 100).
+# home.dart stacks the temperature icon on it (Alignment.bottomRight).
+#
+# Origin: the bottom-left of the zero-width, (220 * screenHeight / 480)-tall
+# CustomPaint box; the arc lies to the left of it.
+
+import: "../paints/arc_painter.abp"
+
+Motion: $LeftArcSweep
+  Step:
+    Tween:
+      out: target.currentValue
+      to: target.targetValue
+      duration: 1000
+
+export Component: $LeftArc
+  screenHeight: 1080
+  maxTemp: 130
+  temperature: 90                   # vehicleStatus.coolantTemp
+  coolantTemp: Math.min(temperature, maxTemp)
+  # useAnimationController(lowerBound: 0, upperBound: 100) clamps
+  targetValue: Math.max(0, Math.min(100, coolantTemp / maxTemp * 100))
+  currentValue: 0
+  width: 0
+  height: 220 * screenHeight / 480
+  arcR: 170 * screenHeight / 480
+  @init:
+    start: sweep
+  @if: targetValue >= 0                   # always true: fires on every new value
+    start: sweep
+  LeftArcSweep: sweep
+  LeftPainter: painter
+    radi: parent.arcR
+    currentValue: parent.currentValue
+    bottomPadding: 15
+    boxHeight: parent.height
+    # Colors.yellow (255, 235, 59) -> Colors.red (244, 67, 54)
+    color: (Math.round(255 - 11 * parent.currentValue / 100) << 16) | (Math.round(235 - 168 * parent.currentValue / 100) << 8) | Math.round(59 - 5 * parent.currentValue / 100)

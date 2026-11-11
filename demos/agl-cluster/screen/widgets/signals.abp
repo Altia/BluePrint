@@ -1,0 +1,127 @@
+# lib/screen/widgets/signals.dart -- Signals: the warning lamp strip.
+#
+# A Wrap (spacing 14) of nine tinted icons, 20/480 * screenHeight wide (the
+# lane icon 25/480), each as tall as its picture's aspect makes it, top
+# aligned. Idle lamps are Colors.grey.shade600.
+#
+#   beam         low-beam.png green if isLowBeam, else high-beam.png, green if
+#                isHighBeam, else idle
+#   hazard       red if isHazardLightOn
+#   parking      green if isParkingOn
+#   battery      green if isBatteryCharging, else red (never idle)
+#   malfunction  red if isServiceDue
+#   openDoor     white if isServiceDue        (Flutter keys these two on
+#   seatBelt     white if isServiceDue         isServiceDue as well)
+#   lane         white if isSteeringLaneWarning
+#   cruise       green if cruise enabled and set, orange if enabled only
+#
+# Each icon is one SignalIcon, top aligned in the row; its x is the widths
+# and spacings before it.
+#
+# Origin: the bottom-left of the Wrap; it is as tall as its tallest icon.
+# status is the VehicleStatus, tint the image-tint Material.
+
+# One lamp: img tinted lampColor, iconWidth x iconHeight, its top on the top
+# of a row rowHeight tall
+export Component: $SignalIcon
+  img: ""
+  lampColor: 0x757575
+  iconWidth: 20
+  iconHeight: 20
+  rowHeight: 20
+  tint: 0
+  y: rowHeight - iconHeight
+  Image: icon
+    img: parent.img
+    material: parent.tint
+    fg: parent.lampColor
+    x: 0
+    y: 0
+    width: parent.iconWidth
+    height: parent.iconHeight
+
+export Component: $Signals
+  screenHeight: 1080
+  status: 0
+  tint: 0
+  spacing: 14
+  iconWidth: 20 * screenHeight / 480
+  laneWidth: 25 * screenHeight / 480
+  idleColor: 0x757575                     # Colors.grey.shade600
+  green: 0x4CAF50                         # Colors.green
+  red: 0xF44336                           # Colors.red
+  white: 0xFFFFFF
+  width: 8 * iconWidth + laneWidth + 8 * spacing
+  height: Math.max(laneWidth, iconWidth * 59 / 51)
+  SignalIcon: beam
+    img: status.isLowBeam ? "images/low-beam.png" : "images/high-beam.png"
+    lampColor: (status.isLowBeam || status.isHighBeam) ? green : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 0
+  SignalIcon: hazard
+    img: "images/hazard.png"
+    lampColor: status.isHazardLightOn ? red : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 1 * (parent.iconWidth + parent.spacing)
+  SignalIcon: parking
+    img: "images/parking.png"
+    lampColor: status.isParkingOn ? green : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 2 * (parent.iconWidth + parent.spacing)
+  SignalIcon: battery
+    img: "images/battery.png"
+    lampColor: status.isBatteryCharging ? green : red
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 3 * (parent.iconWidth + parent.spacing)
+  SignalIcon: malfunction
+    img: "images/malfunction.png"
+    lampColor: status.isServiceDue ? red : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 4 * (parent.iconWidth + parent.spacing)
+  SignalIcon: openDoor                    # 51 x 59
+    img: "images/openDoor.png"
+    lampColor: status.isServiceDue ? white : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth * 59 / 51
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 5 * (parent.iconWidth + parent.spacing)
+  SignalIcon: seatBelt                    # 54 x 59
+    img: "images/seatBelt.png"
+    lampColor: status.isServiceDue ? white : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth * 59 / 54
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 6 * (parent.iconWidth + parent.spacing)
+  SignalIcon: lane
+    img: "images/lane.png"
+    lampColor: status.isSteeringLaneWarning ? white : idleColor
+    iconWidth: parent.laneWidth
+    iconHeight: parent.laneWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 7 * (parent.iconWidth + parent.spacing)
+  SignalIcon: cruise
+    img: "images/cruise.png"
+    lampColor: status.isSteeringCruiseEnable ? (status.isSteeringCruiseSet ? green : 0xFF9800) : idleColor
+    iconWidth: parent.iconWidth
+    iconHeight: parent.iconWidth
+    tint: parent.tint
+    rowHeight: parent.height
+    x: 7 * (parent.iconWidth + parent.spacing) + parent.laneWidth + parent.spacing

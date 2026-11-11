@@ -1,0 +1,209 @@
+# lib/screen/paints/gauge_paint.dart -- GaugePainter.
+#
+# Flutter paints the dial on a Canvas with radial gradients: 13 wedges (outer
+# and inner, the last two red), the swept fill, the swept stroke (outer arc
+# plus the line back to the centre that reads as the needle), and the zero and
+# max tick lines. No PNG is involved, so the dial is drawn by Shapes -- squares
+# a little larger than the dial -- whose materials evaluate the same geometry
+# and gradients per pixel. The Shapes are Rects: a wedge-shaped Arc's UV spans
+# only the wedge, not the circle the gradients are centred on, and even a full
+# Arc's UV is not linear across its triangle fan (radial edges come out
+# kinked); a Rect's two triangles carry it exactly. Outside the dial the
+# shaders are transparent.
+#
+# Two layers, in Flutter's painting order:
+#   GaugeWedgePainter  the 13 wedges -- the background. Only the performance
+#                      mode's colours change it
+#   GaugeSweepPainter  the swept fill, the stroke and the ticks over it -- the
+#                      part that animates with the value. The ticks are here
+#                      because Flutter paints them last: at zero the needle
+#                      line lies along the zero tick, which covers it
+# Over is associative, so the two layers composite to the single-pass result.
+#
+# gauge_widget.dart wraps the CustomPaint in Transform.rotate((pi/2) +
+# minorAngle * pi/360) = 140 degrees clockwise; the shaders undo that turn
+# (u_rot is its cosine and sine).
+#
+# All lengths in the shaders are in units of the dial radius R = size / 2.
+# Flutter paints antialiased; a material-drawn Shape does not, so every edge
+# below is given a one-pixel coverage ramp. Trig on uniforms is done in the
+# MatVars, each shader returns at once outside the dial, and colours are
+# blended premultiplied (no divide per layer).
+
+# The 13 wedges of 19 degrees every 20: outer (radius) then inner (radius1).
+# The background layer: nothing in it moves, so the box (1.04 R) and the
+# 140-degree turn are constants of the shader, and undoing the turn is a
+# subtraction from the angle it computes anyway. What a uniform still carries:
+#   u_radius                   R in pixels, for the one-pixel edge ramp (the
+#                              screen size)
+#   u_inPrimary, u_outPrimary  the wedge colours (the performance mode)
+export Shape: $GaugeWedgePainter
+  size: 400
+  inPrimaryColor: [67, 67, 67, 255]
+  outPrimaryColor: [120, 120, 120, 255]
+  kind: ShapeType::Rect
+  points: [[0, 0], [size * 1.04, size * 1.04]]   # BOX in the shader
+  svg: false
+  x: size / 2 * (1 - 1.04)
+  y: size / 2 * (1 - 1.04)
+  material: wedgePaint
+  Shader: wedgeShader
+    shaderType: ShaderType::Vector
+    fragment: |
+      #version 300 es
+      precision highp float;
+      uniform float u_radius;      // DEFAULT "200.0"   R in pixels
+      uniform vec4 u_inPrimary;    // DEFAULT "0.263 0.263 0.263 1.0"
+      uniform vec4 u_outPrimary;   // DEFAULT "0.471 0.471 0.471 1.0"
+      in vec3 v_texCoord;
+      out vec4 fragColor;
+
+      const float PI = 3.14159265358979;
+      const float BOX = 1.04;          // half the shape box, in R
+      const float TURN = 140.0;        // Transform.rotate: 90 + minorAngle / 2, clockwise
+      const float r1 = 0.9;            // radius1 = radius - (20/200) radius
+      const vec4 RED_OUT = vec4(187.0, 59.0, 57.0, 255.0) / 255.0;
+      const vec4 RED_IN = vec4(142.0, 35.0, 39.0, 255.0) / 255.0;
+
+      // coverage of a pixel whose centre is d (in R) inside an edge
+      float cov(float d) { return clamp(d * u_radius + 0.5, 0.0, 1.0); }
+      // premultiplied source-over of a straight-alpha colour
+      vec4 over(vec4 dst, vec3 rgb, float a) { return vec4(rgb * a, a) + dst * (1.0 - a); }
+
+      void main() {
+        vec2 uv = v_texCoord.xy / v_texCoord.z;
+        // canvas coordinates, origin at the centre, y down, in R (a Rect's
+        // UV runs up the screen)
+        vec2 q = vec2(uv.x - 0.5, 0.5 - uv.y) * BOX * 2.0;
+        float r = length(q);
+        if (r > 1.0 + 1.0 / u_radius) { fragColor = vec4(0.0); return; }
+        // the painter's angle: the canvas angle less the clockwise turn
+        float a = degrees(atan(q.y, q.x)) - TURN;
+        if (a < 0.0) a += 360.0;
+        float i = floor(a / 20.0);
+        if (i >= 13.0) { fragColor = vec4(0.0); return; }
+
+        float aw = a - i * 20.0;
+        float ac = cov(min(aw, 19.0 - aw) * PI / 180.0 * r);
+        bool red = i >= 11.0;
+        vec4 outC = red ? RED_OUT : u_outPrimary;
+        vec4 inC = red ? RED_IN : u_inPrimary;
+        // outerPathPaint: radial over radius, [black, outPrimary] at [0.8, 0.9]
+        float to = clamp((r - 0.8) / 0.1, 0.0, 1.0);
+        vec4 col = over(vec4(0.0), outC.rgb * to, mix(1.0, outC.a, to) * ac * cov(1.0 - r));
+        // innerPathPaint: radial over radius1, [black, inPrimary] at [0.65, 0.9]
+        float ti = clamp((r / r1 - 0.65) / 0.25, 0.0, 1.0);
+        col = over(col, inC.rgb * ti, mix(1.0, inC.a, ti) * ac * cov(r1 - r));
+
+        fragColor = col.a > 0.0 ? vec4(col.rgb / col.a, col.a) : vec4(0.0);
+      }
+  Material: wedgePaint
+    shader: wedgeShader
+    MatVar: u_radius
+      value: size / 2
+    MatVar: u_inPrimary
+      value: [inPrimaryColor[0] / 255, inPrimaryColor[1] / 255, inPrimaryColor[2] / 255, inPrimaryColor[3] / 255]
+    MatVar: u_outPrimary
+      value: [outPrimaryColor[0] / 255, outPrimaryColor[1] / 255, outPrimaryColor[2] / 255, outPrimaryColor[3] / 255]
+
+# The overlay that follows the value: swept fill, stroke (arc + needle line)
+# and the zero and max ticks
+export Shape: $GaugeSweepPainter
+  size: 400
+  boxScale: 1.04
+  majorAngle: 260            # GaugeProps.majorAngle
+  minorAngle: 100            # GaugeProps.minorAngle
+  turn: (90 + minorAngle / 2) * Math.PI / 180
+  speedAngle: 0              # the swept angle, degrees
+  secondaryColor: [226, 226, 200, 156]
+  kind: ShapeType::Rect
+  points: [[0, 0], [size * boxScale, size * boxScale]]
+  svg: false
+  x: size / 2 * (1 - boxScale)
+  y: size / 2 * (1 - boxScale)
+  material: sweepPaint
+  Shader: sweepShader
+    shaderType: ShaderType::Vector
+    fragment: |
+      #version 300 es
+      precision highp float;
+      uniform vec4 ALTIA_u_colorFg;
+      uniform float u_radius;      // DEFAULT "200.0"   R in pixels
+      uniform float u_box;         // DEFAULT "1.04"    half the shape box, in R
+      uniform vec2 u_rot;          // DEFAULT "-0.766 0.643"  cos, sin of Transform.rotate
+      uniform float u_sweep;       // DEFAULT "0.0"     speedAngle, degrees
+      uniform vec2 u_end;          // DEFAULT "1.0 0.0" cos, sin of speedAngle
+      uniform vec2 u_max;          // DEFAULT "-0.174 -0.985" cos, sin of majorAngle
+      uniform vec4 u_secondary;    // DEFAULT "0.886 0.886 0.784 0.612"
+      in vec3 v_texCoord;
+      out vec4 fragColor;
+
+      const float PI = 3.14159265358979;
+      const float r1 = 0.9;            // radius1 = radius - (20/200) radius
+      const float h = 0.0175;          // strokeWidth (7/200) radius, halved
+
+      float cov(float d) { return clamp(d * u_radius + 0.5, 0.0, 1.0); }
+      // a butt-capped line from the centre along unit d, len long, half width h
+      float rayCov(vec2 p, vec2 d, float len) {
+        float along = dot(p, d);
+        float perp = abs(p.y * d.x - p.x * d.y);
+        return cov(h - perp) * cov(along) * cov(len - along);
+      }
+      vec4 over(vec4 dst, vec3 rgb, float a) { return vec4(rgb * a, a) + dst * (1.0 - a); }
+
+      void main() {
+        vec2 uv = v_texCoord.xy / v_texCoord.z;
+        vec2 q = vec2(uv.x - 0.5, 0.5 - uv.y) * 2.0 * u_box;
+        vec2 p = vec2(u_rot.x * q.x + u_rot.y * q.y, u_rot.x * q.y - u_rot.y * q.x);
+        float r = length(p);
+        // nothing reaches past the stroke's outer edge (1 + h) or the zero
+        // tick's end (1.015)
+        if (r > 1.0 + h + 1.0 / u_radius) { fragColor = vec4(0.0); return; }
+        float t = r / r1;                // the gradients are over radius1
+        vec4 col = vec4(0.0);
+
+        // the stroke's line back to the centre (the needle)
+        float sc = rayCov(p, u_end, 1.0);
+        // the fill is clear inside 0.8 radius1 and the arc lies on the rim, so
+        // only the outer band needs the angle
+        if (u_sweep > 0.0 && t > 0.8 - 1.0 / u_radius) {
+          float a = degrees(atan(p.y, p.x));
+          if (a < 0.0) a += 360.0;
+          float ang = cov(min(a, u_sweep - a) * PI / 180.0 * r);
+          // speedFillPath: [transparent, secondary] at [0.8, 1], interpolated
+          // unpremultiplied from transparent black as Skia does
+          float k = clamp((t - 0.8) / 0.2, 0.0, 1.0);
+          col = over(col, u_secondary.rgb * k, u_secondary.a * k * ang * cov(1.0 - r));
+          // the stroked arc at radius, and the miter join where it turns into
+          // the line
+          sc = max(sc, cov(h - abs(r - 1.0)) * ang);
+          vec2 dd = p - u_end;
+          sc = max(sc, cov(h - abs(dot(dd, vec2(-u_end.y, u_end.x)))) * cov(h - abs(dot(dd, u_end))));
+        }
+        // speedStrokePath: [black, white] at [0.6, 1]
+        col = over(col, vec3(clamp((t - 0.6) / 0.4, 0.0, 1.0)), sc);
+
+        // zeroTickPaint / maxTickPaint: stops [1, 0.5] pin to [1, 1], so the
+        // line is black inside radius1 and cream outside it
+        vec3 tick = t < 1.0 ? vec3(0.0) : vec3(244.0, 242.0, 231.0) / 255.0;
+        col = over(col, tick, rayCov(p, vec2(1.0, 0.0), 1.015));
+        col = over(col, tick, rayCov(p, u_max, 1.0));
+
+        fragColor = col.a > 0.0 ? vec4(col.rgb / col.a, col.a * ALTIA_u_colorFg.a) : vec4(0.0);
+      }
+  Material: sweepPaint
+    shader: sweepShader
+    MatVar: u_radius
+      value: size / 2
+    MatVar: u_box
+      value: boxScale
+    MatVar: u_rot
+      value: [Math.cos(turn), Math.sin(turn)]
+    MatVar: u_sweep
+      value: speedAngle
+    MatVar: u_end
+      value: [Math.cos(speedAngle * Math.PI / 180), Math.sin(speedAngle * Math.PI / 180)]
+    MatVar: u_max
+      value: [Math.cos(majorAngle * Math.PI / 180), Math.sin(majorAngle * Math.PI / 180)]
+    MatVar: u_secondary
+      value: [secondaryColor[0] / 255, secondaryColor[1] / 255, secondaryColor[2] / 255, secondaryColor[3] / 255]
