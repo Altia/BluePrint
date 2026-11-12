@@ -10,6 +10,9 @@ turn signals, warning lamps, the clock bar and the P R N D gear row.
 The design is 1920 x 1080, the HDMI mode of the Raspberry Pi 5 the AGL image
 runs on.  The display size can be set in the main.abp file (see Display construct).
 
+> [!IMPORTANT]
+> Requires BluePrint version 1.0.2 or newer.
+
 ## Running it
 
 Open the folder in VS Code with the Altia BluePrint extension and play
