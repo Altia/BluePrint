@@ -1,0 +1,12 @@
+# DeepScreen Codegen folders
+code/
+out/
+log/
+
+# BAM: a project normally commits .abp/bam/cache/ (the encoded pictures, so
+# another machine builds without encoding them again). This repository only
+# publishes the demos, so the whole .abp/ folder stays out of it. A demo
+# copied into your own repository has no .abp/ until its first BAM build,
+# which writes .abp/bam/.gitignore: that keeps the cache committed and
+# ignores what each build rebuilds.
+.abp/

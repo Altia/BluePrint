@@ -1,2 +1,10 @@
 name: AGL-Cluster
+id: 4bdc8a08-4c6a-4083-ab54-f1b024d1d2ca
 entry: main.abp
+bam:
+  budget: 2 MB                     # board GPU memory budget
+  optimize:
+    ssim: 0.95                     # mean SSIM floor, 0-1
+    worst: 0.45                    # worst 8x8 block SSIM floor, 0-1
+    cost: memory                   # memory (board GPU) | storage (the .bin)
+  background: "#000000, #ffffff"   # colours pictures are measured over (the worst one counts)

@@ -11,7 +11,7 @@ The design is 1920 x 1080, the HDMI mode of the Raspberry Pi 5 the AGL image
 runs on.  The display size can be set in the main.abp file (see Display construct).
 
 > [!IMPORTANT]
-> Requires BluePrint version 1.0.2 or newer.
+> Requires BluePrint version 1.1 or newer.
 
 ## Running it
 
@@ -60,26 +60,31 @@ public: contact Altia to obtain it (see [feeder/README.md](feeder/README.md)).
 
 | File | Flutter source (`lib/...`) | Contents |
 |---|---|---|
-| `main.abp` | `main.dart` | the Display, the Fonts, the screen metrics, the state objects and `Home` |
-| `theme.abp` | (MaterialApp's default theme) | `TextTheme`: Liberation Sans line metrics and side bearings; `TextItem`, the Layout item that places a Text as Flutter does |
+| `main.abp` | `main.dart` | the Display, the Fonts, the Gradients, the screen metrics, the state objects and `Home` |
+| `theme.abp` | (MaterialApp's default theme) | `TextTheme`: Liberation Sans line metrics and side bearings; `TextMargins`, the margins of the Layout item that places a Text as Flutter does |
 | `provider.abp` | `provider.dart` | `Clock` |
 | `vehicle-signals/vehicle_status_provider.abp` | `vehicle-signals/vehicle_status_provider.dart` | `VehicleStatus`, with Flutter's initial values |
 | `screen/home.abp` | `screen/home.dart` | `Home`: the letterbox and the whole layout; `GearLetter` |
 | `screen/widgets/*.abp` | `screen/widgets/*.dart` | `TurnSignal`, `LeftArc`, `RightArc`, `Signals`, `PerformanceMode` |
 | `screen/widgets/gauges/*.abp` | `screen/widgets/gauges/*.dart` | `GaugeProps`, `CustomGauge`, and `AnimatedGauge` (the speed and RPM wrappers as one type) |
-| `screen/paints/*.abp` | `screen/paints/*.dart` | `GaugeWedgePainter` / `GaugeSweepPainter`, `BarPainter` (the top and bottom bars as one type), `LeftPainter` / `RightPainter` |
+| `screen/paints/*.abp` | `screen/paints/*.dart` | `GaugeWedgePainter` / `GaugeSweepPainter` (painted with a `GaugePaints` of Gradients), `BarPainter` (the top and bottom bars as one type), `LeftPainter` / `RightPainter` |
 
 Some techniques worth a look:
 
 - **Self-contained types.** Every type takes what it reads as properties:
-  the state, the text theme, the Fonts and the shared tint Material. No
-  module depends on a name the design declares.
-- **Canvas painting as shaders.** Flutter paints the dials with radial
-  gradients on a Canvas. Here each layer is a Rect whose Material evaluates
-  the same geometry and gradients per pixel (`screen/paints/gauge_paint.abp`).
-  The static wedges are drawn once into a buffer (`buffer: true`); only the
-  sweep overlay redraws as the value moves.
-- **Flutter's text placement.** `TextTheme` and `TextItem` reproduce how
+  the state, the text theme, the Fonts, the Gradients and the shared tint
+  Material. No module depends on a name the design declares.
+- **Canvas gradients as Gradients.** Flutter paints the dials and bars with
+  `ui.Gradient` on a Canvas. Here each is a `Gradient` with Flutter's colours
+  and stops, painted through a Shape's `fillGradient`
+  (`screen/paints/gauge_paint.abp`, `screen/paints/bar_paint.abp`): the
+  wedges and the swept fill are Arc wedges with radial gradients, the needle
+  and ticks are Rects turned about the dial centre with linear gradients
+  along them, and the bars are Polygons with a vertical one. Gradients are
+  declared at the root only, so `main.abp` declares them, as it does the
+  Fonts, and passes them to `Home`. The static wedges are drawn once into a
+  buffer (`buffer: true`); only the sweep overlay redraws as the value moves.
+- **Flutter's text placement.** `TextTheme` and `TextMargins` reproduce how
   Flutter positions a line of text: Material 3 line height, even leading, and
   each first glyph's side bearing.
 - **Animation.** The gauge needles and arcs use Motions that restart from

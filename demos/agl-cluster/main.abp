@@ -17,6 +17,7 @@ import: "theme.abp"
 import: "provider.abp"
 import: "vehicle-signals/vehicle_status_provider.abp"
 import: "screen/widgets/gauges/gauge_props.abp"
+import: "screen/paints/gauge_paint.abp"
 import: "screen/home.abp"
 
 # 1920 x 1080: the HDMI mode of the Raspberry Pi 5 the AGL image runs on.
@@ -86,6 +87,79 @@ TextTheme: textTheme
 GaugeProps: gaugeProps
 
 # ---------------------------------------------------------------------------
+# Gradients. Flutter paints the dials and bars with ui.Gradient; each is a
+# Gradient here. Like Fonts, Gradients are declared at the root only, so they
+# are declared here and given to Home. Stop offsets are percents: of the
+# radius for a radial Gradient, of the shape's box for a linear one (the
+# painters say which box). The gauge colours are home's gaugeInPrimary /
+# gaugeOutPrimary / gaugeSecondary (getGaugeColor), [r, g, b, a] 0-255.
+# ---------------------------------------------------------------------------
+
+# A GaugeProps colour as a Gradient stop colour
+function rgb(c): c[0] * 65536 + c[1] * 256 + c[2]
+
+# outerPathPaint: radial over radius, [black, outPrimary] at [0.8, 0.9]
+Gradient: gaugeOuter
+  kind: GradientType::Radial
+  stops: [[80, "#000000"], [90, rgb(home.gaugeOutPrimary), home.gaugeOutPrimary[3]]]
+
+# innerPathPaint: radial over radius1, [black, inPrimary] at [0.65, 0.9]
+Gradient: gaugeInner
+  kind: GradientType::Radial
+  stops: [[65, "#000000"], [90, rgb(home.gaugeInPrimary), home.gaugeInPrimary[3]]]
+
+# the same for the last two wedges, in red
+Gradient: gaugeRedOuter
+  kind: GradientType::Radial
+  stops: [[80, "#000000"], [90, "#BB3B39"]]
+
+Gradient: gaugeRedInner
+  kind: GradientType::Radial
+  stops: [[65, "#000000"], [90, "#8E2327"]]
+
+# speedFillPath: radial over radius1 = 0.9 radius (45% of the wedge's box),
+# [transparent, secondary] at [0.8, 1]
+Gradient: gaugeFill
+  kind: GradientType::Radial
+  radii: [45, 45]
+  stops: [[80, "#000000", 0], [100, rgb(home.gaugeSecondary), home.gaugeSecondary[3]]]
+
+# speedStrokePath along the needle: radial over radius1, [black, white] at
+# [0.6, 1], so black to 0.54 radius and white from 0.9 radius. The needle is
+# 1.0175 radius long (it fills the join with the arc)
+Gradient: gaugeStroke
+  stops: [[54 / 1.0175, "#000000"], [90 / 1.0175, "#FFFFFF"]]
+
+# zeroTickPaint / maxTickPaint along the tick: stops [1, 0.5] pin to [1, 1],
+# so black to radius1 and cream (244, 242, 231) beyond it. The zero tick is
+# 1.015 radius long, the max tick 1 radius
+Gradient: gaugeZeroTick
+  stops: [[90 / 1.015, "#000000"], [90 / 1.015, "#F4F2E7"]]
+
+Gradient: gaugeMaxTick
+  stops: [[90, "#000000"], [90, "#F4F2E7"]]
+
+GaugePaints: gaugeGradients
+  outer: gaugeOuter
+  inner: gaugeInner
+  redOuter: gaugeRedOuter
+  redInner: gaugeRedInner
+  fill: gaugeFill
+  stroke: gaugeStroke
+  zeroTick: gaugeZeroTick
+  maxTick: gaugeMaxTick
+
+# TopBarPainter and BottomBarPainter: ui.Gradient.linear from the top of the
+# bar to its bottom
+Gradient: topBarFill
+  angle: 270
+  stops: [[0, "#000000"], [100, "#201F1F"]]
+
+Gradient: bottomBarFill
+  angle: 270
+  stops: [[0, "#191818"], [100, "#000000"]]
+
+# ---------------------------------------------------------------------------
 # MaterialApp(home: Home())
 # ---------------------------------------------------------------------------
 Home: home
@@ -103,3 +177,6 @@ Home: home
   tickFont: gaugeTickFont
   labelFont: gaugeLabelFont
   valueFont: gaugeValueFont
+  gaugePaints: gaugeGradients
+  topBarGradient: topBarFill
+  bottomBarGradient: bottomBarFill

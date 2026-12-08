@@ -14,7 +14,8 @@
 # sweep overlay redraws as the value changes.
 #
 # Origin: the bottom-left of the gauge box. theme is the TextTheme; tickFont,
-# labelFont and valueFont the gauge Fonts; majorAngle / minorAngle
+# labelFont and valueFont the gauge Fonts; paints the GaugePaints (the
+# Gradients, in the performance mode's colours); majorAngle / minorAngle
 # GaugeProps' angles.
 
 import: "../../../theme.abp"
@@ -28,9 +29,7 @@ export Component: $CustomGauge
   zeroTickLabel: ""
   maxTickLabel: ""
   size: 400
-  inPrimaryColor: [67, 67, 67, 255]
-  outPrimaryColor: [120, 120, 120, 255]
-  secondaryColor: [226, 226, 200, 156]
+  paints: 0
   majorAngle: 260
   minorAngle: 100
   theme: 0
@@ -48,17 +47,15 @@ export Component: $CustomGauge
     buffer: true
     # the gauge's values under names the painter does not shadow
     dialSize: size
-    inColor: inPrimaryColor
-    outColor: outPrimaryColor
+    dialPaints: paints
     GaugeWedgePainter: wedges
       size: dialSize
-      inPrimaryColor: inColor
-      outPrimaryColor: outColor
+      paints: dialPaints
   GaugeSweepPainter: overlay
     size: parent.size
+    paints: parent.paints
     # mainValue's place in low-high (Flutter's majorAngle / high * value when low is 0)
     speedAngle: parent.majorAngle * (parent.mainValue - parent.low) / (parent.high - parent.low)
-    secondaryColor: parent.secondaryColor
     majorAngle: parent.majorAngle
     minorAngle: parent.minorAngle
   Text: labelText
@@ -88,14 +85,22 @@ export Component: $CustomGauge
   Layout: tickGap
     flexWidth: 180 / 400 * size
     flexHeight: 1
-  TextItem: zeroTickItem
+  TextMargins: zeroTickMargins
     theme: parent.theme
     itemText: zeroTickLabel
     itemFont: tickFont
-  TextItem: maxTickItem
+  Layout: zeroTickItem
+    marginBottom: zeroTickMargins.bottom
+    marginLeft: zeroTickMargins.left
+    marginRight: -zeroTickMargins.left
+  TextMargins: maxTickMargins
     theme: parent.theme
     itemText: maxTickLabel
     itemFont: tickFont
+  Layout: maxTickItem
+    marginBottom: maxTickMargins.bottom
+    marginLeft: maxTickMargins.left
+    marginRight: -maxTickMargins.left
   # the row's bottom is distTicksBottom up; the baseline is
   # (descent + halfLeading) f above it
   Component: ticks
