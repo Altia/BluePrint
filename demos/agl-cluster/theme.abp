@@ -30,21 +30,25 @@ export Data: $TextTheme
   lsbChars: "0123456789-MTWFSPRND"
   lsbBold: [81, 129, 71, 47, 31, 63, 75, 88, 65, 71, 80, 137, 23, 2, 137, 59, 137, 137, 137, 137]
 
-# The Layout item for a Text that a Layout row places, as Flutter places it.
-#   itemText, itemFont  the Text's string and Font: marginLeft pushes the ink
-#                       right by the first glyph's side bearing, marginRight
+# The margins of the Layout item of a Text that a Layout row places, as
+# Flutter places it. A Layout takes no user properties, so the values live in
+# this Data and the Text's Layout item reads them:
+#   marginBottom: <margins>.bottom
+#   marginLeft: <margins>.left
+#   marginRight: -<margins>.left
+#   itemText, itemFont  the Text's string and Font: left pushes the ink right
+#                       by the first glyph's side bearing, and marginRight
 #                       gives the space back
 #   centreIn            the height of the row the Text is centred in: a line
 #                       box centred there has its baseline
 #                       (ascent - descent) / 2 f below the row's middle, less
 #                       the ABP descent. 0 leaves the Text on the row's bottom
 #   fontPx              the Flutter fontSize f, in pixels
-export Layout: $TextItem
+export Data: $TextMargins
   theme: 0
   itemText: ""
   itemFont: 0
   fontPx: 0
   centreIn: 0
-  marginBottom: centreIn > 0 ? centreIn / 2 - (theme.ascent - theme.descent) / 2 * fontPx - Math.ceil(theme.descent * itemFont.pointSize * 4 / 3) : 0
-  marginLeft: { let i = theme.lsbChars.indexOf(itemText.substring(0, 1)); i < 0 ? 0 : theme.lsbBold[i] / 2048 * itemFont.pointSize * 4 / 3 }
-  marginRight: -marginLeft
+  bottom: centreIn > 0 ? centreIn / 2 - (theme.ascent - theme.descent) / 2 * fontPx - Math.ceil(theme.descent * itemFont.pointSize * 4 / 3) : 0
+  left: { let i = theme.lsbChars.indexOf(itemText.substring(0, 1)); i < 0 ? 0 : theme.lsbBold[i] / 2048 * itemFont.pointSize * 4 / 3 }

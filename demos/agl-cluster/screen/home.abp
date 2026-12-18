@@ -14,14 +14,19 @@
 #     Flexible(4, tight) midSection     Stack[arcs + icons, logo column, Signals, gauges]
 #     Flexible(1)        bottomSection  BottomBarPainter + PRND row
 #
-# Texts that Flutter centres in a Row use a Layout row for the horizontal
-# placement (it measures the strings) and a TextItem (theme.abp) for the rest:
-# the baseline where a line box centred in the row has it, and the first
-# glyph's side bearing.
+# Texts that Flutter centers in a Row use a Layout row for the horizontal
+# placement (it measures the strings) and a Layout item for the rest, with
+# margins from a TextMargins (theme.abp): the baseline where a line box
+# centered in the row has it, and the first glyph's side bearing.
 #
 # Home takes everything it reads as properties: the window and screen sizes,
 # the state (status: VehicleStatus, clockState: Clock, props: GaugeProps), the
-# TextTheme and the Fonts. It owns the image-tint Material its widgets share.
+# TextTheme, the Fonts and the painters' Gradients. It owns the image-tint
+# Material its widgets share.
+#
+# Gradients, like Fonts, are declared at the root only, so main.abp declares
+# them. The gauge ones follow gaugeInPrimary / gaugeOutPrimary /
+# gaugeSecondary below (getGaugeColor), which main.abp reads from here.
 
 import: "../theme.abp"
 import: "widgets/turn_signal.abp"
@@ -54,6 +59,9 @@ export Component: $Home
   tickFont: 0                        # the gauge Fonts
   labelFont: 0
   valueFont: 0
+  gaugePaints: 0                     # the gauges' Gradients (a GaugePaints)
+  topBarGradient: 0                  # TopBarPainter's and BottomBarPainter's
+  bottomBarGradient: 0
   # aliases: in a child's binding the child's own property of the same name
   # would shadow ours, and parent. names only the immediate parent
   sh: screenHeight
@@ -76,8 +84,9 @@ export Component: $Home
   midHeight: 4 * sh / 6
   bottomHeight: Math.min(sh / 6, 50 * u480)
   columnTop: (sh - topHeight - midHeight - bottomHeight) / 2
-  # getGaugeColor(performanceMode); null (normal) leaves the painter defaults,
-  # which are the normal colours
+  # getGaugeColor(performanceMode): economy and sport have their own colours;
+  # normal (or null) gives the normal colours. The gauge Gradients in main.abp
+  # read these
   perfMode: status.performanceMode
   gaugeInPrimary: perfMode == "economy" ? props.ecoInPrimary : (perfMode == "sport" ? props.sportInPrimary : props.normalInPrimary)
   gaugeOutPrimary: perfMode == "economy" ? props.ecoOutPrimary : (perfMode == "sport" ? props.sportOutPrimary : props.normalOutPrimary)
@@ -114,24 +123,36 @@ export Component: $Home
     alignItems: FlexAlign::FlexEnd
     flexWidth: 400 * u480
     flexHeight: 65 * u480
-  TextItem: dayItem                  # 20 * u480, bold, centred in the bar
+  TextMargins: dayMargins            # 20 * u480, bold, centered in the bar
     theme: homeTheme
     itemText: clockState.weekday
     itemFont: font20
     fontPx: 20 * u480
     centreIn: 65 * u480
-  TextItem: timeItem                 # 30 * u480, bold
+  Layout: dayItem
+    marginBottom: dayMargins.bottom
+    marginLeft: dayMargins.left
+    marginRight: -dayMargins.left
+  TextMargins: timeMargins           # 30 * u480, bold
     theme: homeTheme
     itemText: "" + clockState.hour
     itemFont: font30
     fontPx: 30 * u480
     centreIn: 65 * u480
-  TextItem: ambientItem              # 20 * u480, bold
+  Layout: timeItem
+    marginBottom: timeMargins.bottom
+    marginLeft: timeMargins.left
+    marginRight: -timeMargins.left
+  TextMargins: ambientMargins        # 20 * u480, bold
     theme: homeTheme
     itemText: ambientAirTempString
     itemFont: font20
     fontPx: 20 * u480
     centreIn: 65 * u480
+  Layout: ambientItem
+    marginBottom: ambientMargins.bottom
+    marginLeft: ambientMargins.left
+    marginRight: -ambientMargins.left
   Layout: gap40                      # SizedBox(width: 40 * u480)
     flexWidth: 40 * u480
     flexHeight: 1
@@ -147,10 +168,14 @@ export Component: $Home
   Layout: gearEdge
     flexWidth: 0
     flexHeight: 1
-  TextItem: gearItem                 # P, R, N and D share one side bearing
+  TextMargins: gearMargins           # P, R, N and D share one side bearing
     theme: homeTheme
     itemText: "P"
     itemFont: font20
+  Layout: gearItem
+    marginBottom: gearMargins.bottom
+    marginLeft: gearMargins.left
+    marginRight: -gearMargins.left
 
   # ---- top: Flexible(flex: 1) > Stack ------------------------------------
   Component: topSection
@@ -173,8 +198,7 @@ export Component: $Home
         barHeight: 65 * u480
         wideAtTop: true
         strokeColor: 0x312F2F
-        topColor: [0, 0, 0, 1]                       # Colors.black
-        bottomColor: [32 / 255, 31 / 255, 31 / 255, 1]
+        gradient: topBarGradient
       Component: clockText
         x: 0
         y: 0
@@ -291,9 +315,7 @@ export Component: $Home
       label: isMiles ? "mph" : "km/h"
       zeroTickLabel: "0"
       maxTickLabel: "240"
-      inPrimaryColor: gaugeInPrimary
-      outPrimaryColor: gaugeOutPrimary
-      secondaryColor: gaugeSecondary
+      paints: gaugePaints
       majorAngle: props.majorAngle
       minorAngle: props.minorAngle
       theme: homeTheme
@@ -310,9 +332,7 @@ export Component: $Home
       label: "rpm"
       zeroTickLabel: "0"
       maxTickLabel: "8000"
-      inPrimaryColor: gaugeInPrimary
-      outPrimaryColor: gaugeOutPrimary
-      secondaryColor: gaugeSecondary
+      paints: gaugePaints
       majorAngle: props.majorAngle
       minorAngle: props.minorAngle
       theme: homeTheme
@@ -331,8 +351,7 @@ export Component: $Home
       barHeight: 50 * u480
       wideAtTop: false
       strokeColor: 0x242424
-      topColor: [25 / 255, 24 / 255, 24 / 255, 1]
-      bottomColor: [0, 0, 0, 1]                    # Colors.black
+      gradient: bottomBarGradient
     # Row(spaceEvenly) of P R N D, centred vertically in the bar; the row is
     # placed at the ABP text y and the letters sit on its bottom edge
     Component: gears

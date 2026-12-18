@@ -13,7 +13,7 @@
 #               "8000"
 #
 # Origin: the bottom-left of the padded box (size + 16 square). theme, the
-# Fonts and the angles are passed through to CustomGauge.
+# Fonts, the GaugePaints and the angles are passed through to CustomGauge.
 
 import: "gauge_widget.abp"
 
@@ -35,9 +35,7 @@ export Component: $AnimatedGauge
   label: ""
   zeroTickLabel: "0"
   maxTickLabel: "240"
-  inPrimaryColor: [67, 67, 67, 255]       # gaugeColor (getGaugeColor in home)
-  outPrimaryColor: [120, 120, 120, 255]
-  secondaryColor: [226, 226, 200, 156]
+  paints: 0                               # the GaugePaints (gaugeColor: getGaugeColor in home)
   majorAngle: 260
   minorAngle: 100
   theme: 0
@@ -64,9 +62,7 @@ export Component: $AnimatedGauge
     label: parent.label
     zeroTickLabel: parent.zeroTickLabel
     maxTickLabel: parent.maxTickLabel
-    inPrimaryColor: parent.inPrimaryColor
-    outPrimaryColor: parent.outPrimaryColor
-    secondaryColor: parent.secondaryColor
+    paints: parent.paints
     majorAngle: parent.majorAngle
     minorAngle: parent.minorAngle
     theme: parent.theme

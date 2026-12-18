@@ -2,7 +2,8 @@
 #
 # GaugeProps is a class of statics in Dart; here it is a Data type that
 # main.abp instantiates once as gaugeProps. Colours are [r, g, b, a], 0-255,
-# the arguments of Color.fromARGB reordered; the gauge shader takes them.
+# the arguments of Color.fromARGB reordered; the gauge Gradients in main.abp
+# take them.
 
 export Data: $GaugeProps
   # normalModeColor
